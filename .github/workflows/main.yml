@@ -69,7 +69,7 @@ jobs:
         # If you don't have `beforeBuildCommand` configured you may want to build your frontend here too.
         run: |
           npm clean-install --include prod --include dev --include peer --verbose
-          npm install --save-dev @tauri-apps/cli @tauri-apps/api rollup
+          npm install --save-dev @tauri-apps/cli rollup
       
       - name: Generate npm cache
         uses: actions/cache/save@v4
