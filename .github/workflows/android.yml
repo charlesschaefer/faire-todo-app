@@ -33,6 +33,10 @@ jobs:
             - name: Setup Android SDK
               uses: android-actions/setup-android@v3
               if: steps.ndk-cache-restore.outputs.cache-hit != 'true'
+              with:
+                # The action's default is "tools platform-tools", but the legacy
+                # "tools" package no longer exists for cmdline-tools 16+
+                packages: 'platform-tools'
               env:
                 ANDROID_HOME: ${{ github.workspace }}/android-sdk
                 ANDROID_SDK_ROOT: ${{ github.workspace }}/android-sdk
