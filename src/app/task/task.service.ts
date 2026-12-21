@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { Dexie } from 'dexie';
 import { DatabaseChangeType, IDatabaseChange } from 'dexie-observable/api';
 import { DateTime, Duration } from 'luxon';
 import { Observable, Subject, from, map, zip } from 'rxjs';
@@ -8,7 +9,6 @@ import { RecurringType, TaskAddDto, TaskDto, TaskTree } from '../dto/task-dto';
 import { DataUpdatedService } from '../db/data-updated.service';
 import { DbService } from '../db/db.service';
 import { ServiceAbstract } from '../services/service.abstract';
-import { TaskAttachmentDto } from '../dto/task-attachment-dto';
 import { TaskAttachmentService } from '../services/task-attachment.service';
 
 interface SubtaskCount {
@@ -109,9 +109,8 @@ export class TaskService extends ServiceAbstract<Tasks> {
         date.setMilliseconds(0);
         return from(
             this.table
-                .where('dueDate')
-                .belowOrEqual(date)
-                .and((task: Tasks) => task.completed == 0)
+                .where('[completed+dueDate]')
+                .between([0, Dexie.minKey], [0, date], true, true)
                 .and((task: Tasks) => task.parent_uuid === null || task.parent_uuid === '' || !task.parent_uuid)
                 .toArray()
         ) as Observable<TaskDto[]>;
@@ -123,7 +122,7 @@ export class TaskService extends ServiceAbstract<Tasks> {
         date.setMinutes(0);
         date.setSeconds(0);
         date.setMilliseconds(0);
-        return from(this.table.where('dueDate').equals(date).and((task: Tasks) => task.completed == 0).count());
+        return from(this.table.where('[completed+dueDate]').equals([0, date]).count());
     }
 
     getUpcoming() {
@@ -556,11 +555,13 @@ export class TaskService extends ServiceAbstract<Tasks> {
             this.dbService.getTable("task_attachment")
                 .where('task_uuid')
                 .anyOf(taskUuids)
-                .toArray()
-                .then((attachments: TaskAttachmentDto[]) => {
-                    attachments.forEach((attachment) => {
-                        const count = attachmentCounts.get(attachment.task_uuid) || 0;
-                        attachmentCounts.set(attachment.task_uuid, count + 1);
+                // keys() returns only the task_uuid index values (one per attachment),
+                // without loading the attachment blobs
+                .keys()
+                .then((taskUuidKeys) => {
+                    taskUuidKeys.forEach((key) => {
+                        const taskUuid = key as string;
+                        attachmentCounts.set(taskUuid, (attachmentCounts.get(taskUuid) || 0) + 1);
                     });
 
                     observer.next(attachmentCounts);

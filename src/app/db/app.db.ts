@@ -397,6 +397,14 @@ export class AppDb extends Dexie {
         "$$uuid, task_uuid, user_uuid, blob, updated_at, name, file_type",
     });
 
+    // Compound index used by TaskService.getForToday() to skip completed tasks,
+    // and drop "blob" from task_attachment indexes (it indexed whole files).
+    this.version(26).stores({
+      task: "$$uuid, [project_uuid+completed], [parent_uuid+completed], [completed+dueDate], project_uuid, parent_uuid, completed, id, title, description, dueDate, dueTime, project, order, parent, recurring, user_uuid, updated_at, originalDueDate",
+      task_attachment:
+        "$$uuid, task_uuid, user_uuid, updated_at, name, file_type",
+    });
+
     this.on("populate", () => this.populate());
   }
 

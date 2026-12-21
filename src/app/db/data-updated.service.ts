@@ -22,9 +22,15 @@ export class DataUpdatedService {
      * @see Dexie.Syncable.IDatabaseChange
      */
     next(changes: Changes[]) {
+        // Emit once per table (with all of its changes), so a sync with many
+        // records doesn't make every subscriber reload once per record
+        const byTable = new Map<string, Changes[]>();
         for (const change of changes) {
-            this.get(change.table).emit(change);
+            const tableChanges = byTable.get(change.table) ?? [];
+            tableChanges.push(change);
+            byTable.set(change.table, tableChanges);
         }
+        byTable.forEach((tableChanges, table) => this.get(table).emit(tableChanges));
     }
 
     subscribe(table: string, func: (changes: any) => void) {

@@ -104,11 +104,21 @@ export abstract class ServiceAbstract<T extends (Updatable & (Updatable | UserBo
         if (!this.userUuid) {
             throw new Error("User UUID not present on the session");
         }
-        return from(
-            (this.table as Table<T & UserBound, any, any>)
-            .filter((item) => !item.user_uuid || item.user_uuid == '' || item.user_uuid !== this.userUuid)
-            .modify({user_uuid: this.userUuid, updated_at: new Date()})
-        );
+        const userUuid = this.userUuid;
+        const table = this.table as Table<T & UserBound, any, any>;
+        return from((async () => {
+            // Only scan/modify the table when some row doesn't belong to the current user yet
+            const [total, owned] = await Promise.all([
+                table.count(),
+                table.where('user_uuid').equals(userUuid).count(),
+            ]);
+            if (total === owned) {
+                return 0;
+            }
+            return table
+                .filter((item) => !item.user_uuid || item.user_uuid == '' || item.user_uuid !== userUuid)
+                .modify({user_uuid: userUuid, updated_at: new Date()});
+        })());
     }
 
     edit(uuid: string, data: T & UserBound) {
