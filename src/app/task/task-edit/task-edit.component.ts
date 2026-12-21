@@ -107,6 +107,13 @@ export class TaskEditComponent implements OnInit, OnDestroy {
             priority: [this.task.priority || null] // Add priority field
         });
         
+        // Clearing the date (Clear button or erasing the input) also clears the time
+        this.taskForm.get('dueDate')?.valueChanges.subscribe((dueDate) => {
+            if (!dueDate && this.taskForm.get('dueTime')?.value) {
+                this.taskForm.get('dueTime')?.setValue(null);
+            }
+        });
+
         this.dynamicDialogConfig.data.saveSubject$.subscribe(() => {
             this.saveTask();
         });

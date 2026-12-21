@@ -113,6 +113,13 @@ export class TaskAddComponent implements OnInit {
     ) { }
 
     ngOnInit() {
+        // Clearing the date (Clear button or erasing the input) also clears the time
+        this.taskForm.get('dueDate')?.valueChanges.subscribe((dueDate) => {
+            if (!dueDate && this.taskForm.get('dueTime')?.value) {
+                this.taskForm.get('dueTime')?.setValue(null);
+            }
+        });
+
         // subscribes to the parent Subject to exhibit the overlay component
         this.showOverlay$.subscribe(event => {
             if (event) {
@@ -165,7 +172,8 @@ export class TaskAddComponent implements OnInit {
         const form = this.taskForm.value;
         
         let dueDate:Date | null | undefined = form.dueDate;
-        if (this.router.url == '/today') {
+        // On the Today page, only default to today when the user didn't pick a date
+        if (this.router.url == '/today' && !dueDate) {
             dueDate = new Date();
             dueDate.setHours(0);
             dueDate.setMinutes(0);
