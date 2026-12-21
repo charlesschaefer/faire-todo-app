@@ -32,6 +32,9 @@ export enum ChangeType {
 
 
 const SYNC_INTERVAL = 60000;
+// Retry delay after a sync error. Without it, onError() means "don't try again"
+// and the sync stays stopped until the app is reopened.
+const SYNC_RETRY_INTERVAL = 10000;
 
 // Then use it like this:
 // const Syncable = (Dexie as unknown as { Syncable: any }).Syncable;
@@ -65,6 +68,13 @@ export class SyncService {
             // Register Supabase sync protocol
             Dexie.Syncable.registerSyncProtocol("supabase", {
                 sync: async (...parameters) => await this.syncableProtocolHandler(...parameters)
+            });
+
+            // Registered once, before connect(): if the first connect() fails, the
+            // status shown (e.g. ERROR) still reflects the real sync status
+            this.db.syncable.on('statusChanged', (newStatus, _url) => {
+                console.log("Sync Status changed: " + Dexie.Syncable.StatusTexts[newStatus]);
+                this.syncState.next(newStatus);
             });
         }
     }
@@ -110,7 +120,7 @@ export class SyncService {
 
             const user = this.authService.currentUser;
             if (!user) {
-                onError(new Error('User not authenticated'));
+                onError(new Error('User not authenticated'), SYNC_RETRY_INTERVAL);
                 return;
             }
 
@@ -121,7 +131,7 @@ export class SyncService {
                 try {
                     await this.applyLocalChanges(tables, changes);
                 } catch (error: any) {
-                    return onError(error);
+                    return onError(error, SYNC_RETRY_INTERVAL);
                 }
 
             }
@@ -161,7 +171,7 @@ export class SyncService {
                 this.dataUpdatedService.next(remoteChanges);
             }
         } catch (error) {
-            onError(error);
+            onError(error, SYNC_RETRY_INTERVAL);
         }
     }
 
@@ -425,10 +435,6 @@ export class SyncService {
 
         return (this.db as AppDb).syncable.connect("supabase", environment.supabaseUrl).then(() => {
             this.syncConnection = 1;
-            return this.db.syncable.on('statusChanged', (newStatus, _url) => {
-                console.log("Sync Status changed: " + Dexie.Syncable.StatusTexts[newStatus]);
-                this.syncState.next(newStatus);
-            });
         });
     }
 

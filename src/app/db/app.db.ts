@@ -406,6 +406,18 @@ export class AppDb extends Dexie {
     });
 
     this.on("populate", () => this.populate());
+
+    // dexie-observable (4.0.1-beta) takes over the master role with
+    // _syncNodes.update(node, { isMaster: 1 }), but Dexie 4's update() no longer
+    // mutates the given object: the in-memory node keeps isMaster = 0 and
+    // syncable.connect() keeps asking itself to connect, stuck OFFLINE.
+    // Mirror the change on the in-memory node when we become master.
+    (this as any).on("cleanup", (weBecameMaster: boolean) => {
+      const node = (this as any)._localSyncNode;
+      if (weBecameMaster && node) {
+        node.isMaster = 1;
+      }
+    });
   }
 
   populate() {

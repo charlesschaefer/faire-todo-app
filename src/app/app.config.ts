@@ -1,8 +1,9 @@
 import { provideHttpClient, withFetch } from '@angular/common/http';
-import { ApplicationConfig, importProvidersFrom, Injectable, isDevMode } from "@angular/core";
+import { ApplicationConfig, importProvidersFrom, Injectable, isDevMode, provideAppInitializer } from "@angular/core";
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { provideRouter, withDebugTracing, withRouterConfig } from "@angular/router";
 import { TranslocoModule, provideTransloco } from '@jsverse/transloco';
+import { Dexie } from 'dexie';
 import { MessageService } from 'primeng/api';
 import { providePrimeNG } from "primeng/config";
 import { HAMMER_GESTURE_CONFIG, HammerGestureConfig, BrowserModule, HammerModule } from '@angular/platform-browser';
@@ -48,8 +49,29 @@ const swipeMenuProvidersFixed = {
     }
 }
 
+/**
+ * Removes the local sync nodes left behind by app instances that were killed
+ * without closing the database (common on Android). Otherwise the dead master
+ * node looks alive for ~20s and dexie-observable never hands the master role
+ * correctly to the new instance, leaving the sync stuck OFFLINE.
+ * Opens the database without addons, before the AppDb instance is created.
+ */
+async function cleanupDeadSyncNodes() {
+    if (!(await Dexie.exists('faire_todo_app'))) return;
+    const raw = new Dexie('faire_todo_app', { addons: [] });
+    try {
+        await raw.open();
+        await raw.table('_syncNodes').where('type').equals('local').delete();
+    } catch (e) {
+        console.error('Failed to cleanup dead sync nodes', e);
+    } finally {
+        raw.close();
+    }
+}
+
 export const appConfig: ApplicationConfig = {
     providers: [
+        provideAppInitializer(cleanupDeadSyncNodes),
         provideRouter(routes, 
             withRouterConfig({
                 onSameUrlNavigation: 'reload',
