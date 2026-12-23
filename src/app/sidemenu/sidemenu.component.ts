@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output, signal, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, Input, OnDestroy, OnInit, Output, signal, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { provideTranslocoScope, TranslocoModule, TranslocoService } from '@jsverse/transloco';
 import { User } from '@supabase/supabase-js';
@@ -18,6 +18,7 @@ import { ProjectService } from '../project/project.service';
 import { DataUpdatedService } from '../db/data-updated.service';
 import { SyncService } from '../db/sync.service';
 import { ThemeService } from '../services/theme.service';
+import { BackButtonService } from '../services/back-button.service';
 import { AVAILABLE_LANGS, AVAILABLE_LANGS_LABELS, TranslocoAvailableLangs } from '../app.config';
 
 
@@ -39,12 +40,15 @@ import { AVAILABLE_LANGS, AVAILABLE_LANGS_LABELS, TranslocoAvailableLangs } from
     templateUrl: './sidemenu.component.html',
     styleUrl: './sidemenu.component.scss'
 })
-export class SidemenuComponent implements OnInit {
+export class SidemenuComponent implements OnInit, OnDestroy {
 
     @Input() syncStatus = '';
     
     private _showSidebar = false;
     @Output() showSidebarChange = new EventEmitter();
+
+    private backButtonService = inject(BackButtonService);
+    private removeBackHandler?: () => void;
 
     menuItems = signal<MenuItem[]>([]);
     settingsMenuItems = signal<MenuItem[]>([]);
@@ -70,7 +74,26 @@ export class SidemenuComponent implements OnInit {
     }
     set showSidebar(value: boolean) {
         this._showSidebar = value;
+        this.updateBackHandler(value);
         this.showSidebarChange.emit(value);
+    }
+
+    /**
+     * While the menu is open, the Android back button closes it instead of the app.
+     * Acts only on state changes: the setter is called repeatedly with the same
+     * value by the two-way binding.
+     */
+    private updateBackHandler(open: boolean) {
+        if (open && !this.removeBackHandler) {
+            this.removeBackHandler = this.backButtonService.push(() => this.showSidebar = false);
+        } else if (!open && this.removeBackHandler) {
+            this.removeBackHandler();
+            this.removeBackHandler = undefined;
+        }
+    }
+
+    ngOnDestroy(): void {
+        this.removeBackHandler?.();
     }
     ngOnInit(): void {
         this.setupMenu();

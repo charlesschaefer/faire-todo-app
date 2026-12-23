@@ -25,6 +25,7 @@ import { TaskAddComponent } from '../task-add/task-add.component';
 import { TaskService } from '../task.service';
 import { open } from '@tauri-apps/plugin-shell';
 import { TaskAttachmentService } from '../../services/task-attachment.service';
+import { BackButtonService } from '../../services/back-button.service';
 import { TaskAttachmentDto } from '../../dto/task-attachment-dto';
 import { TaskAttachmentComponent } from '../task-attachment/task-attachment.component';
 
@@ -56,6 +57,9 @@ export class TaskEditComponent implements OnInit, OnDestroy {
     task!: TaskDto;
     subTasks!: TaskDto[];
     attachmentsCount!: Map<string, number>;
+
+    private backButtonService = inject(BackButtonService);
+    private removeBackHandler?: () => void;
 
     @Output() showTaskAdd = new EventEmitter<Event>();
 
@@ -91,6 +95,9 @@ export class TaskEditComponent implements OnInit, OnDestroy {
     ) { }
 
     async ngOnInit() {
+        // Android back button closes this dialog instead of the app
+        this.removeBackHandler = this.backButtonService.push(() => this.dynamicDialogRef.close());
+
         this.task = this.dynamicDialogConfig.data.task;
         
         console.log("Recorrência da tarefa: ", this.task.recurring);
@@ -277,6 +284,7 @@ export class TaskEditComponent implements OnInit, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.removeBackHandler?.();
         if (this.dataUpdatedSubscription) {
             this.dataUpdatedSubscription.unsubscribe();
         }

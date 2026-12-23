@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, inject, input, Input, OnInit, Output, signal, ViewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, inject, input, Input, OnDestroy, OnInit, Output, signal, ViewChild } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
@@ -27,6 +27,7 @@ import { TaskService } from '../task.service';
 import { encodeFileToBase64 } from '../../utils/file-utils';
 import { TaskAttachmentService } from '../../services/task-attachment.service';
 import { FilePickerService } from '../../services/file-picker.service';
+import { BackButtonService } from '../../services/back-button.service';
 import { TaskAttachmentAddDto, TaskAttachmentDto } from '../../dto/task-attachment-dto';
 import { TaskAttachmentComponent } from '../task-attachment/task-attachment.component';
 
@@ -59,7 +60,7 @@ const randomUUID = v4;
     templateUrl: './task-add.component.html',
     styleUrl: './task-add.component.scss'
 })
-export class TaskAddComponent implements OnInit {
+export class TaskAddComponent implements OnInit, OnDestroy {
     @Input()  showOverlay$!: Subject<Event>;
     @Output() showOverlay$Change = new EventEmitter<Subject<Event>>();
 
@@ -71,6 +72,8 @@ export class TaskAddComponent implements OnInit {
     @ViewChild('taskAddOp') taskAddOp!: Popover;
 
     private fb = inject(FormBuilder);
+    private backButtonService = inject(BackButtonService);
+    private removeBackHandler?: () => void;
     taskForm = this.fb.group({
         title: [this.prefilledTitle ||null, Validators.required],
         description: [null],
@@ -163,7 +166,19 @@ export class TaskAddComponent implements OnInit {
         }
     }
 
+    onShow() {
+        // Android back button hides the popover (keeping what was typed) instead of closing the app
+        this.removeBackHandler?.();
+        this.removeBackHandler = this.backButtonService.push(() => this.taskAddOp.hide());
+    }
+
+    ngOnDestroy(): void {
+        this.removeBackHandler?.();
+    }
+
     onClose(event: Event) {
+        this.removeBackHandler?.();
+        this.removeBackHandler = undefined;
         this.showOverlay$.next(event);
         this.showOverlay$Change.emit(this.showOverlay$);
     }
